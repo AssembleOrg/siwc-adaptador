@@ -5,6 +5,8 @@
 //   SIWC_PUERTO              por defecto 8790
 //   SIWC_MAX_CONCURRENCIA    por defecto 6 (cada chat de LibreChat usa 2: respuesta + título)
 //   SIWC_MEDICIONES          archivo de métricas sin contenido (por defecto <SIWC_DIR>/../mediciones.jsonl)
+//   SIWC_CLIENTES            otros clientes (JSON): [{nombre, claveVar, cabecera, permitidos}] — p. ej. la Central IA
+//   SIWC_IPS_PERMITIDAS      IPs aceptadas cuando el pedido llega por el proxy público (X-Forwarded-For)
 //   SIWC_ZONA_HORARIA        fecha y hora que se agrega al final de cada pedido (por defecto America/Argentina/Buenos_Aires)
 //   SIWC_MODELO_POR_DEFECTO  primero en /v1/models; por defecto gpt-6-luna (el más barato)
 
@@ -32,6 +34,20 @@ if (claveInterna.length < 32) {
   process.exit(1);
 }
 const usuarios = new Set(requerida('SIWC_USUARIOS').split(',').map((s) => s.trim()).filter(Boolean));
+// Clientes extra (p. ej. la Central IA): SIWC_CLIENTES='[{"nombre":"central","claveVar":"SIWC_CLAVE_CENTRAL","cabecera":"x-pistech-correo","permitidos":["a@b.com"]}]'
+const clientesExtra = JSON.parse(process.env.SIWC_CLIENTES || '[]') as Array<{ nombre: string; claveVar: string; cabecera: string; permitidos: string[] }>;
+const clientes = [
+  { nombre: 'librechat', clave: claveInterna, cabecera: 'x-pistech-usuario', permitidos: usuarios },
+  ...clientesExtra.map((c) => {
+    const clave = process.env[c.claveVar] ?? '';
+    if (clave.length < 32) {
+      console.error(`cliente ${c.nombre}: falta ${c.claveVar} (≥ 32)`);
+      process.exit(1);
+    }
+    return { nombre: c.nombre, clave, cabecera: c.cabecera.toLowerCase(), permitidos: new Set(c.permitidos.map((x) => x.toLowerCase())) };
+  }),
+];
+const ipsPermitidas = new Set((process.env.SIWC_IPS_PERMITIDAS ?? '').split(',').map((s) => s.trim()).filter(Boolean));
 const puerto = Number(process.env.SIWC_PUERTO ?? 8790);
 const maxConcurrencia = Number(process.env.SIWC_MAX_CONCURRENCIA ?? 6);
 
@@ -45,6 +61,8 @@ const servidor = crearServidor({
   config: {
     claveInterna,
     usuarios,
+    clientes,
+    ipsPermitidas,
     maxConcurrencia,
     // Métricas sin contenido: a stdout y a un archivo en la carpeta persistente (medición de uso, spec §3.3).
     registrar: (linea) => {

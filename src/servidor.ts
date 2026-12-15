@@ -7,6 +7,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { fechaEnZona, normalizar, limpiarEvento, PedidoRechazado } from './aplicacion/normalizar.ts';
+import { deAnthropic, errorAnthropic, TraductorSse, type EventoA } from './aplicacion/anthropic.ts';
 import { PlanNoHabilitado, RequiereLogin } from './aplicacion/sesion.ts';
 import { PedidoInvalido } from './dominio/contrato.ts';
 import type { Credencial } from './dominio/credencial.ts';
@@ -15,7 +16,14 @@ import type { ClienteModelos, EventoResponses, Modelo } from './infra/openai-htt
 
 export type FuenteToken = { tokenVigente(): Promise<Credencial> };
 
+/** Cliente autorizado del adaptador: su clave, la cabecera con la identidad de quien pregunta y quiénes pueden. */
+export type Cliente = { nombre: string; clave: string; cabecera: string; permitidos: ReadonlySet<string> };
+
 export type Config = {
+  /** Clientes (LibreChat, Central IA…). Si no se indica, uno solo armado con claveInterna + usuarios (x-pistech-usuario). */
+  clientes?: Cliente[];
+  /** IPs desde las que se acepta tráfico que llega por el proxy público (X-Forwarded-For). Vacío = no se acepta por proxy. */
+  ipsPermitidas?: ReadonlySet<string>;
   /** Secreto compartido con LibreChat (cabecera Authorization: Bearer …). */
   claveInterna: string;
   /** IDs de usuario de LibreChat habilitados (cabecera x-pistech-usuario). Vacío = nadie. */
@@ -102,13 +110,18 @@ export function crearServidor(dep: Dependencias): Server {
     return modelos;
   }
 
-  function autorizado(req: IncomingMessage): 'ok' | 'sin_clave' | 'usuario' {
-    const auth = req.headers.authorization ?? '';
-    const m = /^Bearer (.+)$/.exec(auth);
-    if (!m || !iguales(m[1]!, config.claveInterna)) return 'sin_clave';
-    const usuario = String(req.headers[CABECERA_USUARIO] ?? '');
-    if (!usuario || !config.usuarios.has(usuario)) return 'usuario';
-    return 'ok';
+  const clientes: Cliente[] = config.clientes?.length ? config.clientes : [{ nombre: 'librechat', clave: config.claveInterna, cabecera: CABECERA_USUARIO, permitidos: config.usuarios }];
+
+  function autorizado(req: IncomingMessage): { r: 'ok'; cliente: Cliente; quien: string } | { r: 'sin_clave' | 'usuario' | 'origen' } {
+    // Lo que entra por el proxy público trae X-Forwarded-For: solo desde IPs permitidas (p. ej. el propio servidor).
+    const xff = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim();
+    if (xff && !config.ipsPermitidas?.has(xff)) return { r: 'origen' };
+    const auth = /^Bearer (.+)$/.exec(req.headers.authorization ?? '')?.[1] ?? String(req.headers['x-api-key'] ?? '');
+    const cliente = auth ? clientes.find((c) => c.clave.length >= 32 && iguales(auth, c.clave)) : undefined;
+    if (!cliente) return { r: 'sin_clave' };
+    const quien = String(req.headers[cliente.cabecera] ?? '').trim().toLowerCase();
+    if (!quien || !new Set([...cliente.permitidos].map((x) => x.toLowerCase())).has(quien)) return { r: 'usuario' };
+    return { r: 'ok', cliente, quien };
   }
 
   async function responder(req: IncomingMessage, res: ServerResponse, requestId: string, t0: number, registro: Record<string, unknown>): Promise<void> {
@@ -182,6 +195,60 @@ export function crearServidor(dep: Dependencias): Server {
     json(res, 200, final.response);
   }
 
+  /** Formato Anthropic (/v1/messages) → Responses SIWC → formato Anthropic. */
+  async function mensajes(req: IncomingMessage, res: ServerResponse, t0: number, registro: Record<string, unknown>): Promise<void> {
+    const crudo = JSON.parse(await leerCuerpo(req, config.maxCuerpoBytes ?? 25 * 1_048_576)) as Record<string, unknown>;
+    const pedidoModelo = typeof crudo.model === 'string' ? crudo.model : '';
+    const cred = await dep.token.tokenVigente();
+    const catalogoModelos = (await modelosVigentes(cred.access_token)).map((m) => m.slug);
+    // El cliente puede mandar el nombre de su modelo de siempre: si no es del catálogo de ChatGPT, va el predeterminado.
+    const modelo = catalogoModelos.includes(pedidoModelo) ? pedidoModelo : (config.modeloPorDefecto ?? catalogoModelos[0] ?? '');
+    const { cuerpo, clienteQuiereStream } = deAnthropic({ ...crudo, model: modelo });
+    const n = normalizar(cuerpo, { fechaActual: config.zonaHoraria ? fechaEnZona(new Date(reloj()), config.zonaHoraria) : undefined });
+    Object.assign(registro, { formato: 'anthropic', modelo: n.pedido.model, stream: clienteQuiereStream, herramientas: n.pedido.tools?.length ?? 0 });
+    const ac = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) ac.abort();
+    });
+    const t = new TraductorSse(`msg_${randomUUID().replaceAll('-', '')}`, n.pedido.model);
+    let abierto = false;
+    const escribir = (evs: EventoA[]) => {
+      if (!clienteQuiereStream) return;
+      if (!abierto) {
+        res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+        abierto = true;
+      }
+      for (const e of evs) res.write(`event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`);
+    };
+    try {
+      escribir(t.inicio());
+      for await (const ev of dep.modelos.responder(cred.access_token, n.pedido, ac.signal)) {
+        if (ev.type === 'response.failed') {
+          const err = (ev.response as { error?: { code?: string } } | undefined)?.error;
+          throw new FallaSiwc({ code: err?.code ?? 'unknown_error' });
+        }
+        if (ev.type === 'response.completed') registro.uso = usoCompacto((ev.response as { usage?: Record<string, unknown> } | undefined)?.usage);
+        escribir(t.traducir(ev));
+      }
+    } catch (e) {
+      if (ac.signal.aborted) {
+        registro.cancelado = true;
+        return;
+      }
+      if (abierto) {
+        const accion = e instanceof FallaSiwc ? e.accion : 'desconocido';
+        registro.accion = accion;
+        res.write(`event: error\ndata: ${JSON.stringify(errorAnthropic(STATUS_POR_ACCION[accion] ?? 500, mensajeParaPersona(accion)))}\n\n`);
+        res.end();
+        return;
+      }
+      throw e;
+    }
+    registro.ms = reloj() - t0;
+    if (clienteQuiereStream) return void res.end();
+    json(res, 200, t.mensaje());
+  }
+
   return createServer(async (req, res) => {
     const requestId = randomUUID();
     const t0 = reloj();
@@ -200,12 +267,19 @@ export function crearServidor(dep: Dependencias): Server {
       }
       const esModelos = req.method === 'GET' && (ruta === '/v1/models' || ruta === '/models');
       const esResponses = req.method === 'POST' && (ruta === '/v1/responses' || ruta === '/responses');
-      if (!esModelos && !esResponses) return error(res, 404, 'ruta_no_disponible', 'Ruta no disponible en el adaptador.');
+      const esMessages = req.method === 'POST' && (ruta === '/v1/messages' || ruta === '/messages');
+      if (!esModelos && !esResponses && !esMessages) return error(res, 404, 'ruta_no_disponible', 'Ruta no disponible en el adaptador.');
 
       const a = autorizado(req);
-      registro.autorizado = a;
-      if (a === 'sin_clave') return error(res, 401, 'no_autorizado', 'Clave interna inválida.');
-      if (a === 'usuario') return error(res, 403, 'usuario_no_habilitado', 'Este usuario no puede usar el plan de ChatGPT del propietario.');
+      registro.autorizado = a.r;
+      if (a.r === 'ok') registro.cliente = a.cliente.nombre;
+      const fallo = (status: number, codigo: string, mensaje: string) => (esMessages ? json(res, status, errorAnthropic(status, mensaje)) : error(res, status, codigo, mensaje));
+      if (a.r === 'origen') {
+        registro.origen = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim();
+        return fallo(403, 'origen_no_permitido', 'Origen no permitido.');
+      }
+      if (a.r === 'sin_clave') return fallo(401, 'no_autorizado', 'Clave interna inválida.');
+      if (a.r === 'usuario') return fallo(403, 'usuario_no_habilitado', 'Este usuario no puede usar el plan de ChatGPT del propietario.');
 
       if (esModelos) {
         const c = await dep.token.tokenVigente();
@@ -222,12 +296,18 @@ export function crearServidor(dep: Dependencias): Server {
       }
       enCurso++;
       try {
-        await responder(req, res, requestId, t0, registro);
+        if (esMessages) await mensajes(req, res, t0, registro);
+        else await responder(req, res, requestId, t0, registro);
       } finally {
         enCurso--;
       }
     } catch (e) {
-      if (e instanceof PedidoRechazado) {
+      if (ruta.endsWith('/messages') && !res.headersSent) {
+        const st = e instanceof PedidoRechazado || e instanceof PedidoInvalido || e instanceof SyntaxError ? 400 : e instanceof RequiereLogin ? 401 : e instanceof PlanNoHabilitado ? 403 : e instanceof FallaSiwc ? (STATUS_POR_ACCION[e.accion] ?? 502) : 500;
+        registro.accion = e instanceof FallaSiwc ? e.accion : (e as Error).name;
+        const msj = e instanceof FallaSiwc ? mensajeParaPersona(e.accion) : e instanceof Error && st < 500 ? e.message : 'Error interno del adaptador.';
+        json(res, st, errorAnthropic(st, msj));
+      } else if (e instanceof PedidoRechazado) {
         registro.accion = e.codigo;
         error(res, 400, e.codigo, e.message);
       } else if (e instanceof PedidoInvalido) {
