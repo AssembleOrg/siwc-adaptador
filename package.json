@@ -1,0 +1,26 @@
+{
+  "name": "siwc-adaptador",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Adaptador open source de Sign in with ChatGPT (flujo OSS oficial de OpenAI) para usar el plan de ChatGPT en una instancia self-hosted de LibreChat. Sin dependencias de ejecución.",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "siwc": "node src/cli.ts",
+    "test": "vitest run",
+    "tsc": "tsc --noEmit",
+    "verificar": "tsc --noEmit && vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AssembleOrg/siwc-adaptador.git"
+  }
+}
