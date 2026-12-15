@@ -29,7 +29,7 @@ pnpm siwc probar                 # texto en streaming
 pnpm siwc herramienta            # herramientas de demo (datos sintéticos)
 pnpm siwc cancelar | refrescar | salir | seco
 ```
-Siempre con `--modelo <slug>` (o `SIWC_MODELO`): no hay modelo implícito, porque el primero del catálogo suele ser el más caro.
+Modelo por defecto: `gpt-6-luna` (el más barato de la tarifa). Otro: `--modelo <slug>` o `SIWC_MODELO`. Nunca se toma «el primero del catálogo» (suele ser el más caro) ni se sustituye un modelo ausente por otro.
 
 Variables: `SIWC_DIR` (por defecto `~/.config/pistech-siwc`), `SIWC_NOMBRE_APP` (por defecto `Pistech AI`).
 

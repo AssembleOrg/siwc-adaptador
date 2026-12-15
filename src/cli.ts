@@ -53,10 +53,11 @@ async function medir(registro: Record<string, unknown>): Promise<void> {
   await appendFile(join(DIR, 'mediciones.jsonl'), JSON.stringify({ ts: new Date().toISOString(), ...registro }) + '\n', { mode: 0o600 });
 }
 
-// Sin modelo implícito: el primero del catálogo suele ser el más caro (AC-20). Se elige a mano o por SIWC_MODELO.
+// Modelo por defecto = el más barato de la tarifa (gpt-6-luna), nunca «el primero del catálogo» (suele ser el más caro, AC-20).
+// Si no está en el catálogo de la cuenta, falla: no se sustituye por otro sin consentimiento.
+export const MODELO_POR_DEFECTO = 'gpt-6-luna';
 async function modeloElegido(token: string): Promise<string> {
-  const pedido = values.modelo ?? process.env.SIWC_MODELO;
-  if (!pedido) throw new Error('elegí el modelo con --modelo <slug> o SIWC_MODELO (ver `pnpm siwc modelos`)');
+  const pedido = values.modelo ?? process.env.SIWC_MODELO ?? MODELO_POR_DEFECTO;
   const lista = await modelos.listarModelos(token);
   if (!lista.some((m) => m.slug === pedido)) throw new Error(`el modelo ${pedido} no está en el catálogo de esta cuenta`);
   return pedido;
