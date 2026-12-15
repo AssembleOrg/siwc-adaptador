@@ -135,6 +135,12 @@ describe('/v1/messages', () => {
     expect((await msj(base, h)).status).toBe(200);
   });
 
+  it('salud: no se ve desde internet', async () => {
+    const { base } = await levantar(['172.18.0.1']);
+    expect((await fetch(base + '/salud', { headers: { 'x-forwarded-for': '1.2.3.4' } })).status).toBe(404);
+    expect((await fetch(base + '/salud')).status).toBe(200);
+  });
+
   it('LibreChat sigue funcionando por /v1/responses con su clave', async () => {
     const { base } = await levantar();
     const r = await fetch(base + '/v1/models', { headers: { authorization: `Bearer ${CLAVE_LC}`, 'x-pistech-usuario': 'u1' } });

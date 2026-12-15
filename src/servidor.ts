@@ -256,6 +256,8 @@ export function crearServidor(dep: Dependencias): Server {
     const registro: Record<string, unknown> = { ts: new Date(t0).toISOString(), requestId, metodo: req.method, ruta };
     res.setHeader('x-request-id', requestId);
     try {
+      const xffSalud = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]!.trim();
+      if (req.method === 'GET' && ruta === '/salud' && xffSalud && !config.ipsPermitidas?.has(xffSalud)) return error(res, 404, 'ruta_no_disponible', 'Ruta no disponible.');
       if (req.method === 'GET' && ruta === '/salud') {
         try {
           const c = await dep.token.tokenVigente();
