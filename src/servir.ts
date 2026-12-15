@@ -5,6 +5,7 @@
 //   SIWC_PUERTO              por defecto 8790
 //   SIWC_MAX_CONCURRENCIA    por defecto 6 (cada chat de LibreChat usa 2: respuesta + título)
 //   SIWC_MEDICIONES          archivo de métricas sin contenido (por defecto <SIWC_DIR>/../mediciones.jsonl)
+//   SIWC_ZONA_HORARIA        fecha y hora que se agrega al final de cada pedido (por defecto America/Argentina/Buenos_Aires)
 //   SIWC_MODELO_POR_DEFECTO  primero en /v1/models; por defecto gpt-6-luna (el más barato)
 
 import { appendFile, readFile } from 'node:fs/promises';
@@ -52,6 +53,7 @@ const servidor = crearServidor({
       if (linea.ruta !== '/salud') appendFile(archivoMediciones, texto, { mode: 0o600 }).catch(() => {});
     },
     modeloPorDefecto: process.env.SIWC_MODELO_POR_DEFECTO ?? 'gpt-6-luna',
+    zonaHoraria: process.env.SIWC_ZONA_HORARIA ?? 'America/Argentina/Buenos_Aires',
   },
 });
 servidor.requestTimeout = 0; // respuestas largas en streaming

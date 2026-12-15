@@ -6,7 +6,7 @@
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
-import { normalizar, limpiarEvento, PedidoRechazado } from './aplicacion/normalizar.ts';
+import { fechaEnZona, normalizar, limpiarEvento, PedidoRechazado } from './aplicacion/normalizar.ts';
 import { PlanNoHabilitado, RequiereLogin } from './aplicacion/sesion.ts';
 import { PedidoInvalido } from './dominio/contrato.ts';
 import type { Credencial } from './dominio/credencial.ts';
@@ -22,6 +22,8 @@ export type Config = {
   usuarios: ReadonlySet<string>;
   maxConcurrencia: number;
   catalogoTtlMs?: number;
+  /** Zona horaria para la fecha y hora que se le pasa al modelo al final de cada pedido. */
+  zonaHoraria?: string;
   /** Modelo que va primero en /v1/models (LibreChat elige el primero como predeterminado). */
   modeloPorDefecto?: string;
   /** Tope de tamaño del cuerpo (imágenes en base64 incluidas). */
@@ -110,7 +112,9 @@ export function crearServidor(dep: Dependencias): Server {
   }
 
   async function responder(req: IncomingMessage, res: ServerResponse, requestId: string, t0: number, registro: Record<string, unknown>): Promise<void> {
-    const n = normalizar(JSON.parse(await leerCuerpo(req, config.maxCuerpoBytes ?? 25 * 1_048_576)));
+    const n = normalizar(JSON.parse(await leerCuerpo(req, config.maxCuerpoBytes ?? 25 * 1_048_576)), {
+      fechaActual: config.zonaHoraria ? fechaEnZona(new Date(reloj()), config.zonaHoraria) : undefined,
+    });
     const cred = await dep.token.tokenVigente();
     const permitidos = new Set((await modelosVigentes(cred.access_token)).map((m) => m.slug));
     if (!permitidos.has(n.pedido.model)) throw new PedidoRechazado('modelo_no_disponible', `el modelo ${n.pedido.model} no está disponible en esta cuenta`);

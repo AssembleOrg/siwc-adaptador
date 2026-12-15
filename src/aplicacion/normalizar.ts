@@ -36,7 +36,13 @@ function textoDe(contenido: unknown): string {
   return '';
 }
 
-export function normalizar(cuerpo: unknown, opciones: { modelosPermitidos?: ReadonlySet<string> } = {}): Normalizado {
+/** Fecha y hora en una zona IANA, legible (p. ej. «martes 15/12/2026 19:45 (America/Argentina/Buenos_Aires)»). */
+export function fechaEnZona(ahora: Date, zona: string): string {
+  const f = new Intl.DateTimeFormat('es-AR', { timeZone: zona, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(ahora);
+  return `${f} (${zona})`;
+}
+
+export function normalizar(cuerpo: unknown, opciones: { modelosPermitidos?: ReadonlySet<string>; fechaActual?: string } = {}): Normalizado {
   if (!cuerpo || typeof cuerpo !== 'object' || Array.isArray(cuerpo)) throw new PedidoRechazado('cuerpo_invalido', 'el cuerpo tiene que ser un objeto JSON');
   const c = cuerpo as Obj;
   const quitados: string[] = [];
@@ -77,6 +83,9 @@ export function normalizar(cuerpo: unknown, opciones: { modelosPermitidos?: Read
     input.push(i as ItemEntrada);
   }
   if (input.length === 0) throw new PedidoRechazado('entrada_vacia', 'input sin mensajes después de normalizar');
+  // La fecha va AL FINAL: así herramientas, instrucciones e historial quedan idénticos entre mensajes y OpenAI
+  // reutiliza ese prefijo (entrada en caché, ~10 veces más barata). Ponerla en las instrucciones rompía la caché.
+  if (opciones.fechaActual) input.push({ role: 'developer', content: `Fecha y hora actual: ${opciones.fechaActual}. Usala para interpretar «hoy», «esta semana», «el mes pasado».` });
 
   // Herramientas.
   let tools: PedidoResponses['tools'];

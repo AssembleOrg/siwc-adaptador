@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { limpiarEvento, normalizar, PedidoRechazado } from '../src/aplicacion/normalizar.ts';
+import { fechaEnZona, limpiarEvento, normalizar, PedidoRechazado } from '../src/aplicacion/normalizar.ts';
 import { CAMPOS_NO_SOPORTADOS } from '../src/dominio/contrato.ts';
 
 const fx = (n: string) => JSON.parse(readFileSync(new URL(`./fixtures/librechat-0.8.9/${n}.json`, import.meta.url), 'utf8'));
@@ -97,6 +97,23 @@ describe('normalizar pedidos reales de LibreChat 0.8.9', () => {
     expect(() => normalizar(null)).toThrow(PedidoRechazado);
     expect(() => normalizar({ model: 'm', input: [] })).toThrow(/vacío/);
     expect(() => normalizar({ model: 'm', input: [{ role: 'system', content: 'x' }] })).toThrow(/sin mensajes/);
+  });
+});
+
+describe('fecha al final (caché de prefijo)', () => {
+  it('se agrega como último mensaje developer y no toca instrucciones', () => {
+    const { pedido } = normalizar(fx('proyecto-instrucciones'), { fechaActual: 'martes 15/12/2026 19:45 (America/Argentina/Buenos_Aires)' });
+    expect(pedido.input.at(-1)).toMatchObject({ role: 'developer' });
+    expect(JSON.stringify(pedido.input.at(-1))).toMatch(/15\/12\/2026 19:45/);
+    expect(pedido.instructions).not.toMatch(/2026/);
+  });
+  it('mismo pedido, distinta hora: el prefijo (instrucciones + herramientas + historial) es idéntico', () => {
+    const a = normalizar(fx('herramientas-resultado'), { fechaActual: 'A' }).pedido;
+    const b = normalizar(fx('herramientas-resultado'), { fechaActual: 'B' }).pedido;
+    expect(JSON.stringify({ ...a, input: a.input.slice(0, -1) })).toBe(JSON.stringify({ ...b, input: b.input.slice(0, -1) }));
+  });
+  it('fechaEnZona en Buenos Aires', () => {
+    expect(fechaEnZona(new Date('2026-12-15T22:45:00Z'), 'America/Argentina/Buenos_Aires')).toMatch(/15\/12\/2026.*19:45/);
   });
 });
 
