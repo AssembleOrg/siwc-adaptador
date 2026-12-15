@@ -4,6 +4,7 @@
 //   SIWC_USUARIOS            IDs de usuario de LibreChat habilitados, separados por coma (normalmente uno: el propietario)
 //   SIWC_PUERTO              por defecto 8790
 //   SIWC_MAX_CONCURRENCIA    por defecto 3
+//   SIWC_MODELO_POR_DEFECTO  primero en /v1/models; por defecto gpt-6-luna (el más barato)
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -38,7 +39,7 @@ const sesion = new Sesion(new AlmacenArchivo(dir), new ClienteOAuthHttp());
 const servidor = crearServidor({
   token: { tokenVigente: () => sesion.tokenVigente(clientId) },
   modelos: new ClienteModelosHttp(),
-  config: { claveInterna, usuarios, maxConcurrencia },
+  config: { claveInterna, usuarios, maxConcurrencia, modeloPorDefecto: process.env.SIWC_MODELO_POR_DEFECTO ?? 'gpt-6-luna' },
 });
 servidor.requestTimeout = 0; // respuestas largas en streaming
 servidor.headersTimeout = 30_000;

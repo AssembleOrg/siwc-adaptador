@@ -84,6 +84,14 @@ describe('adaptador HTTP', () => {
     expect(falso.pedidos).toHaveLength(0);
   });
 
+  it('catálogo: el modelo por defecto va primero aunque OpenAI empiece por el más caro (AC-20)', async () => {
+    const falso = new Falso();
+    falso.catalogo = [{ slug: 'gpt-6.3-astra', display_name: 'A' }, { slug: 'gpt-6-luna', display_name: 'L' }, { slug: 'gpt-6-sol', display_name: 'S' }];
+    const { pedir } = await levantar({ falso, config: { modeloPorDefecto: 'gpt-6-luna' } });
+    const j = await (await pedir('/v1/models')).json();
+    expect(j.data.map((m: { id: string }) => m.id)).toEqual(['gpt-6-luna', 'gpt-6.3-astra', 'gpt-6-sol']);
+  });
+
   it('catálogo en formato OpenAI, cacheado', async () => {
     const { pedir, falso } = await levantar();
     const j = await (await pedir('/v1/models')).json();
@@ -102,7 +110,7 @@ describe('adaptador HTTP', () => {
     expect(falso.pedidos[0]).toMatchObject({ model: 'gpt-6-luna', store: false, stream: true });
     expect(falso.pedidos[0]).not.toHaveProperty('user');
     const l = logs.at(-1)!;
-    expect(l).toMatchObject({ status: 200, modelo: 'gpt-6-luna', uso: { total_tokens: 9 } });
+    expect(l).toMatchObject({ status: 200, modelo: 'gpt-6-luna', uso: { total: 9, entrada: 0, salida: 0 } });
     expect(JSON.stringify(logs)).not.toMatch(/hola/);
   });
 

@@ -22,6 +22,8 @@ export type Config = {
   usuarios: ReadonlySet<string>;
   maxConcurrencia: number;
   catalogoTtlMs?: number;
+  /** Modelo que va primero en /v1/models (LibreChat elige el primero como predeterminado). */
+  modeloPorDefecto?: string;
   /** Tope de tamaño del cuerpo (imágenes en base64 incluidas). */
   maxCuerpoBytes?: number;
   registrar?: (linea: Record<string, unknown>) => void;
@@ -70,6 +72,20 @@ const STATUS_POR_ACCION: Record<string, number> = {
   desconocido: 502,
 };
 
+type Uso = { input_tokens?: number; output_tokens?: number; total_tokens?: number; input_tokens_details?: { cached_tokens?: number }; output_tokens_details?: { reasoning_tokens?: number } };
+/** Solo los totales (el desglose por ítem no sirve para medir y llena los logs). */
+export function usoCompacto(u: Uso | Record<string, unknown> | undefined): Record<string, number> | undefined {
+  if (!u) return undefined;
+  const x = u as Uso;
+  return {
+    entrada: x.input_tokens ?? 0,
+    cache: x.input_tokens_details?.cached_tokens ?? 0,
+    salida: x.output_tokens ?? 0,
+    razonamiento: x.output_tokens_details?.reasoning_tokens ?? 0,
+    total: x.total_tokens ?? 0,
+  };
+}
+
 export function crearServidor(dep: Dependencias): Server {
   const { config } = dep;
   const reloj = config.reloj ?? Date.now;
@@ -113,7 +129,7 @@ export function crearServidor(dep: Dependencias): Server {
         limpiarEvento(ev);
         if (ev.type === 'response.completed') {
           final = ev;
-          registro.uso = (ev.response as { usage?: unknown } | undefined)?.usage;
+          registro.uso = usoCompacto((ev.response as { usage?: Record<string, unknown> } | undefined)?.usage);
         }
         if (ev.type === 'response.failed') {
           const err = (ev.response as { error?: { code?: string; message?: string } } | undefined)?.error;
@@ -182,7 +198,10 @@ export function crearServidor(dep: Dependencias): Server {
       if (esModelos) {
         const c = await dep.token.tokenVigente();
         const lista = await modelosVigentes(c.access_token);
-        return json(res, 200, { object: 'list', data: lista.map((m) => ({ id: m.slug, object: 'model', owned_by: 'openai', display_name: m.display_name })) });
+        // LibreChat toma el primero como predeterminado; el catálogo de OpenAI empieza por el más caro.
+        const pd = config.modeloPorDefecto;
+        const ordenada = pd && lista.some((m) => m.slug === pd) ? [...lista.filter((m) => m.slug === pd), ...lista.filter((m) => m.slug !== pd)] : lista;
+        return json(res, 200, { object: 'list', data: ordenada.map((m) => ({ id: m.slug, object: 'model', owned_by: 'openai', display_name: m.display_name })) });
       }
 
       if (enCurso >= config.maxConcurrencia) {
