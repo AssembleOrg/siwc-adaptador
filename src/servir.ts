@@ -4,10 +4,11 @@
 //   SIWC_USUARIOS            IDs de usuario de LibreChat habilitados, separados por coma (normalmente uno: el propietario)
 //   SIWC_PUERTO              por defecto 8790
 //   SIWC_MAX_CONCURRENCIA    por defecto 6 (cada chat de LibreChat usa 2: respuesta + título)
+//   SIWC_MEDICIONES          archivo de métricas sin contenido (por defecto <SIWC_DIR>/../mediciones.jsonl)
 //   SIWC_MODELO_POR_DEFECTO  primero en /v1/models; por defecto gpt-6-luna (el más barato)
 
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { appendFile, readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import { Sesion } from './aplicacion/sesion.ts';
 import { AlmacenArchivo } from './infra/almacen-archivo.ts';
 import { ClienteOAuthHttp } from './infra/oauth-http.ts';
@@ -34,12 +35,24 @@ const puerto = Number(process.env.SIWC_PUERTO ?? 8790);
 const maxConcurrencia = Number(process.env.SIWC_MAX_CONCURRENCIA ?? 6);
 
 const { client_id: clientId } = JSON.parse(await readFile(join(dir, 'activo.json'), 'utf8')) as { client_id: string };
+const archivoMediciones = process.env.SIWC_MEDICIONES ?? join(dirname(dir), 'mediciones.jsonl');
 const sesion = new Sesion(new AlmacenArchivo(dir), new ClienteOAuthHttp());
 
 const servidor = crearServidor({
   token: { tokenVigente: () => sesion.tokenVigente(clientId) },
   modelos: new ClienteModelosHttp(),
-  config: { claveInterna, usuarios, maxConcurrencia, modeloPorDefecto: process.env.SIWC_MODELO_POR_DEFECTO ?? 'gpt-6-luna' },
+  config: {
+    claveInterna,
+    usuarios,
+    maxConcurrencia,
+    // Métricas sin contenido: a stdout y a un archivo en la carpeta persistente (medición de uso, spec §3.3).
+    registrar: (linea) => {
+      const texto = JSON.stringify(linea) + '\n';
+      process.stdout.write(texto);
+      if (linea.ruta !== '/salud') appendFile(archivoMediciones, texto, { mode: 0o600 }).catch(() => {});
+    },
+    modeloPorDefecto: process.env.SIWC_MODELO_POR_DEFECTO ?? 'gpt-6-luna',
+  },
 });
 servidor.requestTimeout = 0; // respuestas largas en streaming
 servidor.headersTimeout = 30_000;
