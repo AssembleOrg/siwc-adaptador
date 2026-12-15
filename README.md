@@ -54,7 +54,7 @@ endpoints:
         useResponsesApi: true
 ```
 
-Variables: `SIWC_DIR`, `SIWC_CLAVE_INTERNA` (≥ 32 caracteres), `SIWC_USUARIOS` (IDs de LibreChat habilitados; normalmente solo el del titular del plan), `SIWC_PUERTO` (8790), `SIWC_MAX_CONCURRENCIA` (3).
+Variables: `SIWC_DIR`, `SIWC_CLAVE_INTERNA` (≥ 32 caracteres), `SIWC_USUARIOS` (IDs de LibreChat habilitados; normalmente solo el del titular del plan), `SIWC_PUERTO` (8790), `SIWC_MAX_CONCURRENCIA` (6; cada chat de LibreChat usa 2: respuesta + título).
 
 Qué corrige: quita `user` y los campos no soportados, fuerza `store:false`/`stream:true`, pasa los mensajes `system` (instrucciones de proyecto) a `instructions`, agrupa las funciones en un `namespace`, resuelve los pedidos sin streaming (títulos) y quita `namespace` de las llamadas que vuelven. Rechaza la generación de imágenes, las herramientas alojadas no soportadas y los modelos fuera del catálogo; nunca cambia de modelo ni de proveedor. Logs JSON sin contenido de mensajes.
 

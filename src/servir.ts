@@ -3,7 +3,7 @@
 //   SIWC_CLAVE_INTERNA       secreto compartido con LibreChat (≥ 32 caracteres)
 //   SIWC_USUARIOS            IDs de usuario de LibreChat habilitados, separados por coma (normalmente uno: el propietario)
 //   SIWC_PUERTO              por defecto 8790
-//   SIWC_MAX_CONCURRENCIA    por defecto 3
+//   SIWC_MAX_CONCURRENCIA    por defecto 6 (cada chat de LibreChat usa 2: respuesta + título)
 //   SIWC_MODELO_POR_DEFECTO  primero en /v1/models; por defecto gpt-6-luna (el más barato)
 
 import { readFile } from 'node:fs/promises';
@@ -31,7 +31,7 @@ if (claveInterna.length < 32) {
 }
 const usuarios = new Set(requerida('SIWC_USUARIOS').split(',').map((s) => s.trim()).filter(Boolean));
 const puerto = Number(process.env.SIWC_PUERTO ?? 8790);
-const maxConcurrencia = Number(process.env.SIWC_MAX_CONCURRENCIA ?? 3);
+const maxConcurrencia = Number(process.env.SIWC_MAX_CONCURRENCIA ?? 6);
 
 const { client_id: clientId } = JSON.parse(await readFile(join(dir, 'activo.json'), 'utf8')) as { client_id: string };
 const sesion = new Sesion(new AlmacenArchivo(dir), new ClienteOAuthHttp());
