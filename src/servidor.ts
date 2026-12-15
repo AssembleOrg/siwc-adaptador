@@ -118,7 +118,15 @@ export function crearServidor(dep: Dependencias): Server {
     const cred = await dep.token.tokenVigente();
     const permitidos = new Set((await modelosVigentes(cred.access_token)).map((m) => m.slug));
     if (!permitidos.has(n.pedido.model)) throw new PedidoRechazado('modelo_no_disponible', `el modelo ${n.pedido.model} no está disponible en esta cuenta`);
-    Object.assign(registro, { modelo: n.pedido.model, stream: n.clienteQuiereStream, herramientas: n.pedido.tools?.length ?? 0, quitados: n.quitados });
+    // Huellas (sin contenido) para diagnosticar la caché de prefijo: qué parte cambia entre pedidos.
+    const h = (x: unknown) => createHash('sha256').update(JSON.stringify(x ?? null)).digest('hex').slice(0, 8);
+    Object.assign(registro, {
+      modelo: n.pedido.model,
+      stream: n.clienteQuiereStream,
+      herramientas: n.pedido.tools?.length ?? 0,
+      quitados: n.quitados,
+      huellas: { instrucciones: h(n.pedido.instructions), herramientas: h(n.pedido.tools), primerItem: h(n.pedido.input[0]), items: n.pedido.input.length },
+    });
 
     // Cancelación: si el cliente corta, se corta el pedido a OpenAI.
     const ac = new AbortController();
