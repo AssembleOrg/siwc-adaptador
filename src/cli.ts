@@ -53,11 +53,13 @@ async function medir(registro: Record<string, unknown>): Promise<void> {
   await appendFile(join(DIR, 'mediciones.jsonl'), JSON.stringify({ ts: new Date().toISOString(), ...registro }) + '\n', { mode: 0o600 });
 }
 
+// Sin modelo implícito: el primero del catálogo suele ser el más caro (AC-20). Se elige a mano o por SIWC_MODELO.
 async function modeloElegido(token: string): Promise<string> {
-  if (values.modelo) return values.modelo;
+  const pedido = values.modelo ?? process.env.SIWC_MODELO;
+  if (!pedido) throw new Error('elegí el modelo con --modelo <slug> o SIWC_MODELO (ver `pnpm siwc modelos`)');
   const lista = await modelos.listarModelos(token);
-  if (lista.length === 0) throw new Error('el catálogo vino vacío');
-  return lista[0]!.slug;
+  if (!lista.some((m) => m.slug === pedido)) throw new Error(`el modelo ${pedido} no está en el catálogo de esta cuenta`);
+  return pedido;
 }
 
 function ctx() {

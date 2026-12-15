@@ -29,6 +29,8 @@ pnpm siwc probar                 # texto en streaming
 pnpm siwc herramienta            # herramientas de demo (datos sintéticos)
 pnpm siwc cancelar | refrescar | salir | seco
 ```
+Siempre con `--modelo <slug>` (o `SIWC_MODELO`): no hay modelo implícito, porque el primero del catálogo suele ser el más caro.
+
 Variables: `SIWC_DIR` (por defecto `~/.config/pistech-siwc`), `SIWC_NOMBRE_APP` (por defecto `Pistech AI`).
 
 Servidor remoto (VM propia): seguir la [guía oficial de VMs](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms): host ID propio de la VM, login local, copiar el archivo de credenciales por SSH y dejar que la VM maneje los refrescos.
