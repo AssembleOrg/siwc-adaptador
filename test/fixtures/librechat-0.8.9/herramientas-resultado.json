@@ -1,0 +1,228 @@
+{
+  "model": "gpt-6-luna",
+  "user": "usuario-ejemplo-0001",
+  "stream": true,
+  "tools": [
+    {
+      "type": "function",
+      "name": "echo_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Message to echo"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Echoes back the input",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "add_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "number",
+            "description": "First number"
+          },
+          "b": {
+            "type": "number",
+            "description": "Second number"
+          }
+        },
+        "required": [
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Adds two numbers",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "longRunningOperation_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "duration": {
+            "type": "number",
+            "default": 10,
+            "description": "Duration of the operation in seconds"
+          },
+          "steps": {
+            "type": "number",
+            "default": 5,
+            "description": "Number of steps in the operation"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Demonstrates a long running operation with progress updates",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "printEnv_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "description": "Prints all environment variables, helpful for debugging MCP server configuration",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "sampleLLM_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "description": "The prompt to send to the LLM"
+          },
+          "maxTokens": {
+            "type": "number",
+            "default": 100,
+            "description": "Maximum number of tokens to generate"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Samples from an LLM using MCP's sampling feature",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "getTinyImage_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "description": "Returns the MCP_TINY_IMAGE",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "annotatedMessage_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "messageType": {
+            "type": "string",
+            "enum": [
+              "error",
+              "success",
+              "debug"
+            ],
+            "description": "Type of message to demonstrate different annotation patterns"
+          },
+          "includeImage": {
+            "type": "boolean",
+            "default": false,
+            "description": "Whether to include an example image"
+          }
+        },
+        "required": [
+          "messageType"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Demonstrates how annotations can be used to provide metadata about content",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "getResourceReference_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "resourceId": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "ID of the resource to reference (1-100)"
+          }
+        },
+        "required": [
+          "resourceId"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Returns a resource reference that can be used by MCP clients",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "getResourceLinks_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "count": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 3,
+            "description": "Number of resource links to return (1-10)"
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Returns multiple resource links that reference different types of resources",
+      "strict": null
+    },
+    {
+      "type": "function",
+      "name": "structuredContent_mcp_demo",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "location": {
+            "type": "string",
+            "minLength": 1,
+            "description": "City name or zip code"
+          }
+        },
+        "required": [
+          "location"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Returns structured content along with an output schema for client data validation",
+      "strict": null
+    }
+  ],
+  "text": {},
+  "input": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Usá la herramienta add para sumar 2 y 3."
+    },
+    {
+      "id": "fc_2",
+      "type": "function_call",
+      "status": "completed",
+      "call_id": "call_2",
+      "name": "add_mcp_demo",
+      "arguments": "{\"a\":2,\"b\":3}"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "The sum of 2 and 3 is 5."
+    }
+  ]
+}

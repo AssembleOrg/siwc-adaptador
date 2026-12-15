@@ -1,0 +1,13 @@
+{
+  "model": "gpt-6-luna",
+  "user": "usuario-ejemplo-0001",
+  "stream": true,
+  "text": {},
+  "input": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Hola, primer mensaje"
+    }
+  ]
+}

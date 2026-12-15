@@ -1,0 +1,34 @@
+version: 1.3.19
+cache: true
+interface:
+  agents: { use: true, create: true, share: false, public: false }
+  memories: false
+  webSearch: false
+  fileSearch: false
+  runCode: false
+memory:
+  disabled: true
+endpoints:
+  agents:
+    capabilities: ['tools', 'actions', 'context', 'artifacts']
+  custom:
+    - name: 'ChatGPT (plan)'
+      apiKey: '${SIWC_CLAVE}'
+      baseURL: 'http://captura:8787/v1'
+      headers:
+        x-pistech-usuario: '{{LIBRECHAT_USER_ID}}'
+        x-pistech-conversacion: '{{LIBRECHAT_BODY_CONVERSATIONID}}'
+      models:
+        default: ['gpt-6-luna']
+        fetch: true
+      titleConvo: true
+      titleModel: 'gpt-6-luna'
+      modelDisplayLabel: 'ChatGPT'
+      addParams:
+        useResponsesApi: true
+mcpServers:
+  demo:
+    type: stdio
+    command: npx
+    args: ['-y', '@modelcontextprotocol/server-everything@2025.9.25']
+    timeout: 60000

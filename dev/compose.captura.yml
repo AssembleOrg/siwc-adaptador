@@ -1,0 +1,35 @@
+# Solo desarrollo local: LibreChat v0.8.9 (misma imagen que producción) contra un servidor de captura falso.
+# No usa credenciales reales ni habla con OpenAI. Puerto solo en 127.0.0.1.
+name: siwc-captura
+services:
+  captura:
+    image: node:24-alpine
+    command: node /app/captura.mjs
+    volumes:
+      - ./captura:/app:ro
+      - ./capturas:/capturas
+  mongo:
+    image: mongo:7
+    command: mongod --quiet --logpath /dev/null
+  librechat:
+    image: ghcr.io/librechat-ai/librechat:v0.8.9@sha256:4a3967a47031c1fdba8302a6a341be7671101e40b617f7934ba25aac69fcea2b
+    depends_on: [mongo, captura]
+    ports: ['127.0.0.1:3399:3080']
+    env_file: [.env.local]
+    volumes:
+      - ./librechat.captura.yaml:/app/librechat.yaml:ro
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3080
+      MONGO_URI: mongodb://mongo:27017/librechat
+      DOMAIN_CLIENT: http://127.0.0.1:3399
+      DOMAIN_SERVER: http://127.0.0.1:3399
+      CONFIG_PATH: /app/librechat.yaml
+      ALLOW_EMAIL_LOGIN: 'true'
+      ALLOW_REGISTRATION: 'true'
+      ALLOW_UNVERIFIED_EMAIL_LOGIN: 'true'
+      ENDPOINTS: custom,agents
+      SEARCH: 'false'
+      SIWC_CLAVE: clave-falsa-de-captura
+      LOGIN_MAX: '200'
+      LOGIN_WINDOW: '5'

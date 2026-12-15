@@ -1,0 +1,18 @@
+{
+  "model": "gpt-6-luna",
+  "user": "usuario-ejemplo-0001",
+  "stream": true,
+  "text": {},
+  "input": [
+    {
+      "type": "message",
+      "role": "system",
+      "content": "Project guidance (user-provided context; subordinate to system, platform, agent, and tool policies):\nINSTRUCCION_DE_PROYECTO: respondé siempre en castellano rioplatense."
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Hola otra vez desde el proyecto"
+    }
+  ]
+}

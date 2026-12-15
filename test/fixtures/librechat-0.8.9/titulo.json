@@ -1,0 +1,13 @@
+{
+  "input": [
+    {
+      "type": "message",
+      "role": "user",
+      "content": "Provide a concise, 5-word-or-less title for the conversation, using title case conventions. Only return the title itself.\n\nConversation:\nUser: Hola, primer mensaje\nAI: "
+    }
+  ],
+  "model": "gpt-6-luna",
+  "user": "usuario-ejemplo-0001",
+  "stream": false,
+  "text": {}
+}

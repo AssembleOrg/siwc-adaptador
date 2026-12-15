@@ -35,6 +35,31 @@ Variables: `SIWC_DIR` (por defecto `~/.config/pistech-siwc`), `SIWC_NOMBRE_APP` 
 
 Servidor remoto (VM propia): seguir la [guía oficial de VMs](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms): host ID propio de la VM, login local, copiar el archivo de credenciales por SSH y dejar que la VM maneje los refrescos.
 
+## Servidor para LibreChat
+
+`node src/servir.ts` (o la imagen del `Dockerfile`) expone **solo** `GET /v1/models`, `POST /v1/responses` y `GET /salud`. Va en una red interna, sin dominio público. LibreChat lo usa como endpoint custom:
+
+```yaml
+endpoints:
+  custom:
+    - name: 'ChatGPT (plan)'
+      apiKey: '${SIWC_CLAVE}'                 # = SIWC_CLAVE_INTERNA del adaptador
+      baseURL: 'http://<adaptador>:8790/v1'
+      headers:
+        x-pistech-usuario: '{{LIBRECHAT_USER_ID}}'
+      models: { default: ['gpt-6-luna'], fetch: true }
+      titleConvo: true
+      titleModel: 'gpt-6-luna'
+      addParams:
+        useResponsesApi: true
+```
+
+Variables: `SIWC_DIR`, `SIWC_CLAVE_INTERNA` (≥ 32 caracteres), `SIWC_USUARIOS` (IDs de LibreChat habilitados; normalmente solo el del titular del plan), `SIWC_PUERTO` (8790), `SIWC_MAX_CONCURRENCIA` (3).
+
+Qué corrige: quita `user` y los campos no soportados, fuerza `store:false`/`stream:true`, pasa los mensajes `system` (instrucciones de proyecto) a `instructions`, agrupa las funciones en un `namespace`, resuelve los pedidos sin streaming (títulos) y quita `namespace` de las llamadas que vuelven. Rechaza la generación de imágenes, las herramientas alojadas no soportadas y los modelos fuera del catálogo; nunca cambia de modelo ni de proveedor. Logs JSON sin contenido de mensajes.
+
+Contrato verificado con pedidos reales de LibreChat 0.8.9 (`test/fixtures/`, capturados con `dev/compose.captura.yml`, que no habla con OpenAI).
+
 ## Estructura
 `src/dominio` (contrato, errores, credencial, herramientas) · `src/aplicacion` (autorización, sesión, turno) · `src/infra` (HTTP, SSE, JWT, almacén, callback) · `test/`.
 
